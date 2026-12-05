@@ -1,0 +1,78 @@
+name: Build APK
+
+# Every push to main builds the APK (download it from the run's "Artifacts").
+# Pushing a tag like v1.0.0 also publishes a GitHub Release with the APK attached.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          channel: stable
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Add Firebase config and signing key from repository secrets
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          BINGO_KEYSTORE_BASE64: ${{ secrets.BINGO_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          else
+            echo "::warning::No GOOGLE_SERVICES_JSON secret: this APK opens in demo mode."
+          fi
+          if [ -n "$BINGO_KEYSTORE_BASE64" ]; then
+            echo "$BINGO_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bingo.jks"
+            echo "BINGO_KEYSTORE=$RUNNER_TEMP/bingo.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No BINGO_KEYSTORE_BASE64 secret: APK is signed with a throwaway debug key."
+          fi
+
+      - name: Build APK
+        env:
+          BINGO_KEYSTORE_PASSWORD: ${{ secrets.BINGO_KEYSTORE_PASSWORD }}
+          BINGO_KEY_PASSWORD: ${{ secrets.BINGO_KEYSTORE_PASSWORD }}
+          BINGO_KEY_ALIAS: bingo
+        run: |
+          flutter build apk --release
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/BinGo.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BinGo-apk
+          path: out/BinGo.apk
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BinGo ${{ github.ref_name }}
+          files: out/BinGo.apk
+          body: |
+            **Download `BinGo.apk` below**, open it on an Android phone and allow "Install unknown apps".
+
+            See the README for features and setup.
