@@ -1,0 +1,25 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets: never commit these
+android/app/google-services.json
+android/key.properties
+*.jks
+*.keystore
+*service-account*.json
+*-firebase-adminsdk-*.json
+keys/
+
+# Seed tool
+tool/seed/node_modules/
+tool/seed/bin-qr-codes/
