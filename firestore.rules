@@ -1,0 +1,111 @@
+rules_version = '2';
+// BinGo security rules. Deploy with:  firebase deploy --only firestore
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+
+    // Player profiles. Readable by players (for the ranks), writable only by the owner.
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      allow create: if isMe(uid)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40
+        && request.resource.data.points == 0
+        && request.resource.data.lifetimePoints == 0
+        && request.resource.data.weekPoints == 0;
+
+      // Profile edits: name/neighbourhood/school only.
+      allow update: if isMe(uid)
+        && changed().hasOnly(['name', 'neighbourhood', 'school']);
+
+      // A drop: points rise by exactly what the new drop doc records.
+      allow update: if isMe(uid)
+        && request.resource.data.lastDropId != resource.data.get('lastDropId', '')
+        && !exists(/databases/$(db)/documents/drops/$(request.resource.data.lastDropId))
+        && getAfter(/databases/$(db)/documents/drops/$(request.resource.data.lastDropId)).data.uid == uid
+        && request.resource.data.points - resource.data.get('points', 0)
+           == getAfter(/databases/$(db)/documents/drops/$(request.resource.data.lastDropId)).data.points
+        && request.resource.data.lifetimePoints - resource.data.get('lifetimePoints', 0)
+           == getAfter(/databases/$(db)/documents/drops/$(request.resource.data.lastDropId)).data.points
+        && !changed().hasAny(['name', 'createdAt', 'lastRedemptionId']);
+
+      // A reward: points fall by exactly the reward's cost.
+      allow update: if isMe(uid)
+        && changed().hasOnly(['points', 'lastRedemptionId'])
+        && !exists(/databases/$(db)/documents/redemptions/$(request.resource.data.lastRedemptionId))
+        && getAfter(/databases/$(db)/documents/redemptions/$(request.resource.data.lastRedemptionId)).data.uid == uid
+        && resource.data.points - request.resource.data.points
+           == get(/databases/$(db)/documents/rewards/$(getAfter(/databases/$(db)/documents/redemptions/$(request.resource.data.lastRedemptionId)).data.rewardId)).data.cost
+        && request.resource.data.points >= 0;
+    }
+
+    match /drops/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || admin());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.items is int
+        && request.resource.data.items >= 1 && request.resource.data.items <= 5
+        && request.resource.data.points is int
+        && request.resource.data.points >= 1
+        && request.resource.data.points <= request.resource.data.items * 6 + 5 + 2 + 25
+        && exists(/databases/$(db)/documents/bins/$(request.resource.data.binId));
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['photoUrl']);
+    }
+
+    match /bins/{id} {
+      allow read: if signedIn();
+      // Players can only bump the "reported full" counter by one.
+      allow update: if signedIn() && changed().hasOnly(['reportCount'])
+        && request.resource.data.reportCount == resource.data.get('reportCount', 0) + 1;
+      allow create, delete: if admin();
+      allow update: if admin();
+    }
+
+    match /reports/{id} {
+      allow read: if admin();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.binId + '_' + request.auth.uid + '_' + request.resource.data.day;
+      allow update: if admin();
+    }
+
+    // Neighbourhoods and schools. Players can only add one drop's worth (max 62 pts) at a time.
+    match /groups/{id} {
+      allow read: if signedIn();
+      allow update: if signedIn()
+        && changed().hasOnly(['weekPoints', 'weekId'])
+        && request.resource.data.weekPoints >= 0
+        && (request.resource.data.weekId != resource.data.get('weekId', '')
+              ? request.resource.data.weekPoints <= 70
+              : request.resource.data.weekPoints - resource.data.get('weekPoints', 0) <= 70
+                && request.resource.data.weekPoints >= resource.data.get('weekPoints', 0));
+      allow create, delete: if admin();
+    }
+
+    match /goals/{id} {
+      allow read: if signedIn();
+      allow update: if signedIn() && changed().hasOnly(['count'])
+        && request.resource.data.count - resource.data.count >= 1
+        && request.resource.data.count - resource.data.count <= 5;
+    }
+
+    match /rewards/{id} {
+      allow read: if signedIn();
+      allow write: if admin();
+    }
+
+    match /redemptions/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || admin());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'ready'
+        && request.resource.data.cost == get(/databases/$(db)/documents/rewards/$(request.resource.data.rewardId)).data.cost;
+      allow update: if admin();
+    }
+  }
+}
