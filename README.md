@@ -57,4 +57,89 @@ Scan the QR code with your phone, download `BinGo.apk`, open it and allow "Insta
 
 | Welcome | Home | Scan a bin | Points earned |
 |:-:|:-:|:-:|:-:|
-| <img src="screenshots/onboarding.png" width="200"> | <img src="screenshots/home.png" width="200"> | <img src="screenshots/scan.png" width="200"> |
+| <img src="screenshots/onboarding.png" width="200"> | <img src="screenshots/home.png" width="200"> | <img src="screenshots/scan.png" width="200"> | <img src="screenshots/success.png" width="200"> |
+
+| Bin map | Weekly ranks | Rewards |
+|:-:|:-:|:-:|
+| <img src="screenshots/map.png" width="200"> | <img src="screenshots/ranks.png" width="200"> | <img src="screenshots/rewards.png" width="200"> |
+
+## How it is built
+
+| Layer | Tools |
+|---|---|
+| App | Flutter 3.38, Dart 3.10, Material 3, Inter font |
+| State management | Provider (`ChangeNotifier`): `AppState` holds the signed-in user and their live profile |
+| Sign-in | Firebase Authentication: phone number (SMS) and Google |
+| Database | Cloud Firestore, protected by security rules (`firestore.rules`) |
+| Photos | Firebase Storage (optional) |
+| Phone features | `mobile_scanner` (QR), `geolocator` (GPS), `image_picker` (camera), `url_launcher` (directions) |
+| Map | `flutter_map` with OpenStreetMap tiles |
+| Rewards | `qr_flutter` for reward codes |
+| Build | GitHub Actions builds the APK and publishes the Release |
+
+**Data in Firestore:** `users` (profile, points, streak), `bins`, `drops` (each logged drop), `groups` (neighbourhoods and schools with weekly points), `rewards`, `redemptions` (reward codes), `reports` (full-bin reports), `goals/current` (the city goal).
+
+**Fair play:** every point change is written in one Firestore transaction, and the security rules only allow points to go up by exactly what a recorded drop is worth, or down by exactly a reward's cost.
+
+### Folder structure
+
+```
+lib/
+├── main.dart                  Starts Firebase (or demo mode) and picks the first screen
+├── core/                      Pure Dart, no Flutter widgets
+│   ├── game.dart              Points rules, streaks, levels, weeks, models
+│   ├── seed_data.dart         Starter bins, rewards, neighbourhoods (demo mode)
+│   └── theme.dart             Colours and text styles
+├── data/                      Talking to the backend
+│   ├── backend.dart           The interface the screens use
+│   ├── firebase_backend.dart  Firebase Auth + Firestore + Storage
+│   └── demo_backend.dart      Same interface with sample data, no setup needed
+├── state/
+│   └── app_state.dart         Provider state: auth user + live profile
+├── screens/                   One file per screen
+│   ├── onboarding_screen.dart, profile_setup_screen.dart, shell.dart (tabs)
+│   ├── home_screen.dart, scan_screen.dart, success_screen.dart
+│   └── map_screen.dart, ranks_screen.dart, rewards_screen.dart
+└── widgets/
+    └── common.dart            Buttons, pills, cards, logo, avatars
+test/game_test.dart            Unit tests for the points rules
+firestore.rules                Database security rules
+tool/seed/                     Loads starter data into Firestore and makes bin QR stickers
+.github/workflows/             APK build + Release, screenshots
+```
+
+## Run it yourself
+
+**What you need:** Flutter 3.38 (`flutter --version`), Android Studio or an Android phone with USB debugging, and Node 20+ for the seed tool.
+
+```bash
+git clone https://github.com/Emery-Abayo/BinGo_app.git
+cd BinGo_app
+flutter pub get
+flutter run
+```
+
+Without Firebase set up, the app opens in **demo mode** (yellow "DEMO MODE" tag): sample data, any 6-digit code signs you in. To connect the real backend:
+
+1. **Create a Firebase project** at <https://console.firebase.google.com>. Enable **Authentication → Phone** and **Google**, and create a **Firestore database**.
+2. **Add an Android app** with package name `app.bingo.recycle`. Add your signing key's SHA-1 and SHA-256 fingerprints (`keytool -list -v -keystore your.jks`), download `google-services.json` and put it in `android/app/`.
+3. **Deploy the rules and indexes:**
+   ```bash
+   npm install -g firebase-tools
+   firebase login && firebase use --add
+   firebase deploy --only firestore
+   ```
+4. **Load the starter data** (bins, neighbourhoods, schools, rewards, city goal) with a service-account key from *Project settings → Service accounts*:
+   ```bash
+   cd tool/seed && npm install
+   node seed.mjs /path/to/service-account.json
+   ```
+   This also writes a printable QR sticker for every bin into `tool/seed/bin-qr-codes/`.
+5. **Build the APK:** `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
+
+**Signing (optional locally, used by GitHub Actions):** create `android/key.properties` with `storeFile=../keys/bingo.jks`, `storePassword`, `keyAlias`, `keyPassword`. On GitHub, add the secrets `GOOGLE_SERVICES_JSON`, `BINGO_KEYSTORE_BASE64` and `BINGO_KEYSTORE_PASSWORD`; pushing a tag like `v1.0.0` builds the APK and publishes the Release. No keys or passwords are stored in this repository.
+
+## Author
+
+**Emery ABAYO** · Student ID: **28449**
+Mobile Programming, AUCA Innovation Center · Capstone 2026
