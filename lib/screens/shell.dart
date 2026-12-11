@@ -53,7 +53,7 @@ class _ShellState extends State<Shell> {
         },
         child: Scaffold(
           body: IndexedStack(index: s.tab, children: pages),
-          bottomNavigationBar: _TabBar(tab: s.tab, onTab: s.setTab, onScan: () => openScan(context)),
+          bottomNavigationBar: _TabBar(tab: s.tab, onTab: s.setTab, onScan: () => Shell.openScan(context)),
         ),
       ),
     );
