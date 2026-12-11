@@ -11,7 +11,7 @@ import '../state/app_state.dart';
 import '../widgets/common.dart';
 
 /// Map tiles: CARTO's free basemap is fine for testing. For a public launch use a keyed provider.
-const mapTilesUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+const mapTilesUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -104,8 +104,7 @@ class _MapScreenState extends State<MapScreen> {
               onTap: (tapPosition, point) => setState(() => _sel = null),
             ),
             children: [
-              TileLayer(urlTemplate: mapTilesUrl, subdomains: const ['a', 'b', 'c', 'd'], userAgentPackageName: 'app.bingo.recycle', retinaMode: true),
-              MarkerLayer(markers: [
+              TileLayer(urlTemplate: mapTilesUrl, userAgentPackageName: 'app.bingo.recycle'),              MarkerLayer(markers: [
                 if (_me != null)
                   Marker(
                     point: _me!,
@@ -139,8 +138,7 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
               ]),
-              const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors · CARTO')]),
-            ],
+            const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),            ],
           ),
           Positioned(
             top: top + 12,
