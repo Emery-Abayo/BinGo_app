@@ -20,11 +20,13 @@ One full journey: sign up with a phone number → scan a bin → log 3 plastic b
 
 ## Download
 
-<a href="https://github.com/GITHUB_USER/REPO_NAME/releases/latest"><img src="https://img.shields.io/badge/Download-APK%20v1.0.0-163F2C?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
+<a href="https://github.com/Emery-Abayo/BinGo_app/releases/latest"><img src="https://img.shields.io/badge/Download-APK%20v1.0.0-163F2C?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
 
 <img src="download-qr.png" width="140" alt="QR code to the download page">
 
 Scan the QR code with your phone, download `BinGo.apk`, open it and allow "Install unknown apps". Android 6.0 or newer.
+
+**Note:** the released APK is a demo build with sample data. Any 6-digit code signs you in, and you can type bin number 42, 7 or 21 instead of scanning.
 
 ## Features
 
@@ -111,8 +113,8 @@ tool/seed/                     Loads starter data into Firestore and makes bin Q
 **What you need:** Flutter 3.38 (`flutter --version`), Android Studio or an Android phone with USB debugging, and Node 20+ for the seed tool.
 
 ```bash
-git clone https://github.com/GITHUB_USER/REPO_NAME.git
-cd REPO_NAME
+git clone https://github.com/Emery-Abayo/BinGo_app.git
+cd BinGo_app
 flutter pub get
 flutter run
 ```
